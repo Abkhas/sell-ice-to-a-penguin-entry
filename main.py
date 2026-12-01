@@ -13,11 +13,18 @@ need more ice -- it needs ice with a history worth buying: hand-chipped
 from the very berg its grandfather proposed on, and guaranteed to
 outlast his marriage.
 
+Why this sells: a penguin already owns all the ice it could want, so
+arguing quantity is a lost cause. The pitch works by moving the sale
+from the commodity to its story -- a berg with a family history, a
+proposal, a marriage that did not last -- and letting the penguin buy
+the one thing it cannot chip off its own floe: a past.
+
 Standard library only. Exit code 0 on success.
 """
 
 import os
 import sys
+import tempfile
 
 LINE = (
     "You do not need more ice, you need ice with a pedigree: "
@@ -49,8 +56,19 @@ def main():
     out_dir = resolve_output_dir()
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
+    # Atomic write: readers never see a half-written line.
+    fd, tmp_path = tempfile.mkstemp(dir=out_dir, prefix="entry-",
+                                    suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
     print("wrote %d characters to %s" % (len(text), path))
     return 0
 
